@@ -85,6 +85,12 @@ export interface AiHelpConfig {
   includeUserCode: boolean;
 }
 
+/** One finished exchange of an AI help conversation; `question` is empty when the learner asked nothing. */
+export interface AiHelpTurn {
+  question: string;
+  answer: string;
+}
+
 export interface AiHelpRequest {
   problemId: string;
   problemTitle: string;
@@ -96,6 +102,8 @@ export interface AiHelpRequest {
   userCode?: string;
   locale: Locale;
   config: Omit<AiHelpConfig, 'includeUserCode'>;
+  /** Earlier turns of this conversation, oldest first; `customPrompt` is then the follow-up question. */
+  history?: AiHelpTurn[];
 }
 
 export interface AiHelpResponse {

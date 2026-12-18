@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import type { AiHelpRequest } from '@/lib/types';
+import type { AiHelpRequest, AiHelpTurn } from '@/lib/types';
 
 /* ── env defaults ── */
 const ENV_BASE_URL = process.env.AI_HELP_BASE_URL?.trim() || '';
@@ -127,6 +127,48 @@ function buildPrompt(request: AiHelpRequest) {
   ].join('\n');
 }
 
+/* ── conversation ── */
+const MAX_TURNS = 10;
+const MAX_TURN_CHARS = 8_000;
+
+/** Earlier turns sent by the browser, cut to the most recent ones and to a bounded size. */
+function cleanHistory(history: unknown): AiHelpTurn[] {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter((t): t is AiHelpTurn => Boolean(t) && typeof t.question === 'string' && typeof t.answer === 'string' && t.answer.trim() !== '')
+    .slice(-MAX_TURNS)
+    .map((t) => ({ question: t.question.slice(0, MAX_TURN_CHARS), answer: t.answer.slice(0, MAX_TURN_CHARS) }));
+}
+
+/** A later message of the conversation: the question, plus the learner's code as it is now. */
+function buildFollowUp(question: string, userCode: string | undefined, locale: AiHelpRequest['locale']) {
+  const zh = locale === 'zh';
+  const asked = question.trim() || (zh ? '请根据我现在的代码继续给提示。' : 'Please keep helping me based on my current code.');
+  return [
+    asked,
+    ...(userCode?.trim() ? ['', zh ? '我现在的代码：' : 'My current code:', userCode] : []),
+    '',
+    zh
+      ? '请用中文并使用 Markdown 回答这个问题，可以引用前面的对话。不要给完整可提交实现；如果需要举例，只给局部代码片段。'
+      : 'Answer this question in English with Markdown; you may refer to the earlier conversation. Do not provide a full submit-ready implementation; keep examples to small local snippets.',
+  ].join('\n');
+}
+
+function buildConversation(body: AiHelpRequest, history: AiHelpTurn[]) {
+  if (history.length === 0) return [{ role: 'user', content: buildPrompt(body) }];
+  // The first message carries the problem; the learner's code goes with the newest question only.
+  const [first, ...rest] = history;
+  return [
+    { role: 'user', content: buildPrompt({ ...body, customPrompt: first.question || undefined, userCode: undefined }) },
+    { role: 'assistant', content: first.answer },
+    ...rest.flatMap((t) => [
+      { role: 'user', content: buildFollowUp(t.question, undefined, body.locale) },
+      { role: 'assistant', content: t.answer },
+    ]),
+    { role: 'user', content: buildFollowUp(body.customPrompt ?? '', body.userCode, body.locale) },
+  ];
+}
+
 export async function POST(request: Request) {
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (isRateLimited(ip)) {
@@ -162,10 +204,7 @@ export async function POST(request: Request) {
           'Always return Markdown with clear headings and short bullet lists where helpful.',
         ].join(' '),
       },
-      {
-        role: 'user',
-        content: buildPrompt(body),
-      },
+      ...buildConversation(body, cleanHistory(body.history)),
     ],
   };
 

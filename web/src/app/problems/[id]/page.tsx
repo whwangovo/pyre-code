@@ -188,6 +188,7 @@ function WorkspacePageNew() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (!((e.metaKey || e.ctrlKey) && e.key === 'Enter')) return;
+      if (e.defaultPrevented) return; // a field on the page (the AI follow-up box) used the shortcut itself
       if (isRunning || isSubmitting) return;
       e.preventDefault();
       if (e.shiftKey) {

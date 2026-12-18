@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { SubmissionResult, CustomTest, AiHelpConfig, SubmissionHistory } from '@/lib/types';
+import type { SubmissionResult, CustomTest, AiHelpConfig, AiHelpTurn, SubmissionHistory } from '@/lib/types';
 
 interface ProblemStore {
   currentCode: string;
@@ -31,8 +31,8 @@ interface ProblemStore {
   setAiHelpConfigOpen: (value: boolean) => void;
   aiHelpCustomPrompt: string;
   setAiHelpCustomPrompt: (value: string) => void;
-  aiHelpResponse: string | null;
-  setAiHelpResponse: (response: string | null) => void;
+  aiHelpThread: AiHelpTurn[];
+  setAiHelpThread: (thread: AiHelpTurn[]) => void;
   aiHelpError: string | null;
   setAiHelpError: (error: string | null) => void;
   aiHelpLoading: boolean;
@@ -80,12 +80,12 @@ export const useProblemStore = create<ProblemStore>((set) => ({
   setAiHelpConfigOpen: (value) => set({ aiHelpConfigOpen: value }),
   aiHelpCustomPrompt: '',
   setAiHelpCustomPrompt: (value) => set({ aiHelpCustomPrompt: value }),
-  aiHelpResponse: null,
-  setAiHelpResponse: (response) => set({ aiHelpResponse: response }),
+  aiHelpThread: [],
+  setAiHelpThread: (thread) => set({ aiHelpThread: thread }),
   aiHelpError: null,
   setAiHelpError: (error) => set({ aiHelpError: error }),
   aiHelpLoading: false,
   setAiHelpLoading: (value) => set({ aiHelpLoading: value }),
-  resetAiHelp: () => set({ aiHelpResponse: null, aiHelpError: null, aiHelpLoading: false }),
+  resetAiHelp: () => set({ aiHelpThread: [], aiHelpError: null, aiHelpLoading: false }),
   resetTestPanel: () => set({ bottomTab: 'testcases', selectedCaseIndex: 0, customTests: [], runResult: null, submissionHistory: [] }),
 }));

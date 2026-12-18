@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from 'react';
 import * as Collapsible from '@radix-ui/react-collapsible';
-import { ChevronDown, Loader2, Settings2, Sparkles, ServerCog } from 'lucide-react';
+import { ChevronDown, Loader2, RotateCcw, Send, Settings2, Sparkles, ServerCog } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useLocale } from '@/context/LocaleContext';
 import { MarkdownContent } from '@/components/workspace/MarkdownContent';
 import { getSampleTests, getSolutionCode } from '@/lib/problemContext';
 import { useProblemStore } from '@/store/problemStore';
-import type { Problem, AiHelpRequest, AiHelpResponse } from '@/lib/types';
+import type { Problem, AiHelpRequest, AiHelpResponse, AiHelpTurn } from '@/lib/types';
 
 const STORAGE_KEY = 'ai_help_config';
 const CUSTOM_PROMPT_STORAGE_KEY = 'ai_help_custom_prompt';
@@ -21,12 +21,13 @@ export function AIHelpTab({ problem }: AIHelpTabProps) {
   const { locale, t } = useLocale();
   const hasLoadedConfig = useRef(false);
   const [serverConfigured, setServerConfigured] = useState(false);
+  const [followUp, setFollowUp] = useState('');
   const {
     currentCode,
     aiHelpConfig, setAiHelpConfig,
     aiHelpConfigOpen, setAiHelpConfigOpen,
     aiHelpCustomPrompt, setAiHelpCustomPrompt,
-    aiHelpResponse, setAiHelpResponse,
+    aiHelpThread, setAiHelpThread,
     aiHelpError, setAiHelpError,
     aiHelpLoading, setAiHelpLoading,
   } = useProblemStore();
@@ -61,14 +62,14 @@ export function AIHelpTab({ problem }: AIHelpTabProps) {
       .catch(() => setServerConfigured(false));
   }, []);
 
-  const handleGenerate = async () => {
+  /** Ask the model; with `history`, `question` continues that conversation. Returns whether it answered. */
+  const ask = async (question: string, history: AiHelpTurn[]): Promise<boolean> => {
     if (!serverConfigured && (!aiHelpConfig.baseUrl.trim() || !aiHelpConfig.apiKey.trim() || !aiHelpConfig.model.trim())) {
       setAiHelpError(t('aiHelpMissingConfig'));
-      return;
+      return false;
     }
     setAiHelpLoading(true);
     setAiHelpError(null);
-    setAiHelpResponse(null);
     try {
       const description = locale === 'zh' ? problem.descriptionZh : problem.descriptionEn;
       const solutionCode = getSolutionCode(problem.id);
@@ -80,20 +81,33 @@ export function AIHelpTab({ problem }: AIHelpTabProps) {
         description,
         solutionCode: solutionCode || '',
         sampleTests,
-        customPrompt: aiHelpCustomPrompt || undefined,
+        customPrompt: question || undefined,
         userCode: aiHelpConfig.includeUserCode !== false ? currentCode : undefined,
         locale,
         config: { baseUrl: aiHelpConfig.baseUrl, apiKey: aiHelpConfig.apiKey, model: aiHelpConfig.model },
+        history,
       };
       const res = await fetch('/api/ai-help', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       if (!res.ok) throw new Error(`${res.status}`);
       const data: AiHelpResponse = await res.json();
-      setAiHelpResponse(data.guidance);
+      setAiHelpThread([...history, { question, answer: data.guidance }]);
+      return true;
     } catch {
       setAiHelpError(t('aiHelpRequestFailed'));
+      return false;
     } finally {
       setAiHelpLoading(false);
     }
+  };
+
+  const handleGenerate = () => {
+    setAiHelpThread([]);
+    void ask(aiHelpCustomPrompt.trim(), []);
+  };
+
+  const handleFollowUp = async () => {
+    if (aiHelpLoading) return;
+    if (await ask(followUp.trim(), aiHelpThread)) setFollowUp('');
   };
 
   const inputStyle = {
@@ -191,16 +205,64 @@ export function AIHelpTab({ problem }: AIHelpTabProps) {
         </Collapsible.Root>
       </div>
 
+      {aiHelpThread.map((turn, i) => (
+        <div key={i} className="space-y-2">
+          {i > 0 && turn.question && (
+            <div className="ml-8 rounded-xl px-3 py-2 text-sm text-text-2 whitespace-pre-wrap" style={{ background: 'color-mix(in oklab, var(--accent) 8%, var(--bg-elev))' }}>
+              <div className="mb-1 text-xs font-medium text-text-3">{t('aiHelpYou')}</div>
+              {turn.question}
+            </div>
+          )}
+          <div className="rounded-xl px-4 py-4" style={{ border: '1px solid var(--line)', background: 'var(--bg-elev)' }}>
+            {i === 0 && <div className="mb-2 text-xs font-medium uppercase tracking-wide text-text-3">{t('aiHelpResponseTitle')}</div>}
+            <div className="text-sm text-text-2"><MarkdownContent content={turn.answer} /></div>
+          </div>
+        </div>
+      ))}
+
       {aiHelpError && (
         <div className="rounded-xl px-4 py-3 text-sm text-hard whitespace-pre-wrap" style={{ border: '1px solid color-mix(in oklab, var(--hard) 20%, var(--line))', background: 'color-mix(in oklab, var(--hard) 5%, var(--bg-elev))' }}>
           {aiHelpError}
         </div>
       )}
 
-      {aiHelpResponse ? (
-        <div className="rounded-xl px-4 py-4" style={{ border: '1px solid var(--line)', background: 'var(--bg-elev)' }}>
-          <div className="mb-2 text-xs font-medium uppercase tracking-wide text-text-3">{t('aiHelpResponseTitle')}</div>
-          <div className="text-sm text-text-2"><MarkdownContent content={aiHelpResponse} /></div>
+      {aiHelpThread.length > 0 ? (
+        <div className="space-y-2">
+          <label className="block space-y-1">
+            <span className="text-xs font-medium text-text-2">{t('aiHelpFollowUp')}</span>
+            <textarea
+              value={followUp}
+              onChange={(e) => setFollowUp(e.target.value)}
+              onKeyDown={(e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleFollowUp();
+                }
+              }}
+              className="w-full rounded-lg px-3 py-2 text-sm text-text outline-none resize-none"
+              style={inputStyle}
+              rows={2}
+              placeholder={t('aiHelpFollowUpPlaceholder')}
+            />
+          </label>
+          <div className="flex gap-2">
+            <Button onClick={() => void handleFollowUp()} disabled={aiHelpLoading || !followUp.trim()} className="flex-1">
+              {aiHelpLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+              {aiHelpLoading ? t('aiHelpGenerating') : t('aiHelpSend')}
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setAiHelpThread([]);
+                setAiHelpError(null);
+                setFollowUp('');
+              }}
+              disabled={aiHelpLoading}
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              {t('aiHelpNewChat')}
+            </Button>
+          </div>
         </div>
       ) : !aiHelpError && (
         <div className="rounded-xl px-4 py-6 text-sm text-text-3" style={{ border: '1px dashed var(--line)' }}>
