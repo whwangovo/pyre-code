@@ -472,12 +472,16 @@
       "functionName": "SimpleLinear",
       "hint": "`weight` shape `(out, in)`, init `randn * 1/sqrt(in_features)`\n`bias` shape `(out,)`, init zeros\nForward: `x @ weight.T + bias`",
       "hintZh": "`weight` 形状 `(out, in)`，初始化 `randn * 1/sqrt(in_features)`\n`bias` 形状 `(out,)`，初始化为零\n前向：`x @ weight.T + bias`",
-      "descriptionEn": "Implement a simple linear (fully connected) layer from scratch.\n\nA linear layer computes `y = x @ W^T + b` with learnable weight and bias tensors.\n\n**Signature:** `SimpleLinear(in_features, out_features)` (class)\n\n**Method:** `forward(x) -> Tensor`\n- `x` — input tensor (*, in_features)\n\n**Returns:** output tensor (*, out_features)\n\n**Constraints:**\n- Weight shape: (out_features, in_features) with Kaiming scaling\n- Bias shape: (out_features,) initialized to zeros\n- Both must have `requires_grad=True`",
-      "descriptionZh": "从零实现简单线性（全连接）层。\n\n线性层使用可学习的权重和偏置张量计算 `y = x @ W^T + b`。\n\n**签名:** `SimpleLinear(in_features, out_features)`（类）\n\n**方法:** `forward(x) -> Tensor`\n- `x` — 输入张量 (*, in_features)\n\n**返回:** 输出张量 (*, out_features)\n\n**约束:**\n- 权重形状：(out_features, in_features)，使用 Kaiming 缩放\n- 偏置形状：(out_features,)，初始化为零\n- 两者都必须 `requires_grad=True`",
+      "descriptionEn": "Implement a simple linear (fully connected) layer from scratch.\n\nA linear layer computes `y = x @ W^T + b` with learnable weight and bias tensors.\n\n**Signature:** `SimpleLinear(in_features, out_features)` (class)\n\n**Method:** `forward(x) -> Tensor`\n- `x` — input tensor (*, in_features)\n\n**Returns:** output tensor (*, out_features)\n\n**Constraints:**\n- Weight shape: (out_features, in_features), drawn from a normal distribution with std `1/sqrt(in_features)` (Kaiming normal with gain 1, as for a layer with no activation after it; the `sqrt(2)` gain is for layers followed by ReLU)\n- Bias shape: (out_features,) initialized to zeros\n- Both must have `requires_grad=True`",
+      "descriptionZh": "从零实现简单线性（全连接）层。\n\n线性层使用可学习的权重和偏置张量计算 `y = x @ W^T + b`。\n\n**签名:** `SimpleLinear(in_features, out_features)`（类）\n\n**方法:** `forward(x) -> Tensor`\n- `x` — 输入张量 (*, in_features)\n\n**返回:** 输出张量 (*, out_features)\n\n**约束:**\n- 权重形状：(out_features, in_features)，从标准差为 `1/sqrt(in_features)` 的正态分布采样（即 gain 为 1 的 Kaiming 正态初始化，对应后面不接激活函数的层；`sqrt(2)` 的 gain 用于后接 ReLU 的层）\n- 偏置形状：(out_features,)，初始化为零\n- 两者都必须 `requires_grad=True`",
       "tests": [
         {
           "name": "Weight & bias shape",
           "code": "\nimport torch\nlayer = {fn}(8, 4)\nassert layer.weight.shape == (4, 8), f'Weight shape: {layer.weight.shape}'\nassert layer.bias.shape == (4,), f'Bias shape: {layer.bias.shape}'\nassert layer.weight.requires_grad, 'weight must require grad'\nassert layer.bias.requires_grad, 'bias must require grad'\n"
+        },
+        {
+          "name": "Weight scale (std = 1/sqrt(in_features))",
+          "code": "\nimport torch, math\ntorch.manual_seed(0)\nlayer = {fn}(256, 256)\nstd = layer.weight.detach().std().item()\nassert abs(std * math.sqrt(256) - 1) < 0.05, f'weight std {std:.4f}, expected 1/sqrt(256) = {1 / math.sqrt(256):.4f}'\n"
         },
         {
           "name": "Forward pass",
@@ -1188,8 +1192,8 @@
       "titleZh": "滑动窗口注意力",
       "difficulty": "Medium",
       "functionName": "sliding_window_attention",
-      "hint": "Standard attention + window mask. Build `|i-j|` matrix → mask positions where `|i-j| > window_size` with `-inf` → softmax → `@ V`.",
-      "hintZh": "标准注意力 + 窗口遮蔽。构造 `|i-j|` 矩阵 → 将 `|i-j| > window_size` 的位置填 `-inf` → softmax → `@ V`。",
+      "hint": "Score only the keys inside each window: pad `K`/`V` by `w = min(window_size, S-1)` on both sides, `unfold` the sequence dim into windows of `2w+1`, take `Q · K_window`, set padded slots to `-inf`, softmax, weight `V_window`. Cost O(S·w·D) instead of the O(S²·D) of a full score matrix plus a mask.",
+      "hintZh": "只给窗口内的 key 打分：在序列两端各补 `w = min(window_size, S-1)` 个位置，用 `unfold` 把序列维切成长度 `2w+1` 的窗口，算 `Q · K_window`，补出来的位置填 `-inf`，softmax 后对 `V_window` 加权。复杂度 O(S·w·D)，而先算完整分数矩阵再加掩码是 O(S²·D)。",
       "descriptionEn": "Implement sliding window attention.\n\nSliding window attention restricts each position to attend only within a fixed window, reducing complexity for long sequences while maintaining local context.\n\n**Signature:** `sliding_window_attention(Q, K, V, window_size) -> Tensor`\n\n**Parameters:**\n- `Q`, `K`, `V` — input tensors (B, S, D)\n- `window_size` — each position attends to positions within |i-j| <= window_size\n\n**Returns:** attention output (B, S, D)\n\n**Constraints:**\n- Mask positions where `|i - j| > window_size` with `-inf`\n- `window_size=0` means each position only sees itself\n- Large window equals full attention",
       "descriptionZh": "实现滑动窗口注意力。\n\n滑动窗口注意力限制每个位置只关注固定窗口内的位置，在保持局部上下文的同时降低长序列的复杂度。\n\n**签名:** `sliding_window_attention(Q, K, V, window_size) -> Tensor`\n\n**参数:**\n- `Q`, `K`, `V` — 输入张量 (B, S, D)\n- `window_size` — 每个位置关注 |i-j| <= window_size 范围内的位置\n\n**返回:** 注意力输出 (B, S, D)\n\n**约束:**\n- 用 `-inf` 掩盖 `|i - j| > window_size` 的位置\n- `window_size=0` 表示每个位置只能看到自身\n- 大窗口等同于全注意力",
       "tests": [
@@ -2425,6 +2429,43 @@
         {
           "name": "Symmetric node pairs get same score",
           "code": "\nimport torch\nN, F = 6, 4\nA = torch.zeros(N, N)\nedges_list = [(0,1),(1,2),(2,3),(3,4),(4,5),(0,5)]\nfor i,j in edges_list:\n    A[i,j] = A[j,i] = 1.0\ntorch.manual_seed(42)\nX = torch.randn(N, F)\n# (i,j) and (j,i) should produce the same score since decoder is dot product\nedges_fwd = torch.tensor([[0,1],[2,3],[1,4]], dtype=torch.long)\nedges_rev = torch.tensor([[1,0],[3,2],[4,1]], dtype=torch.long)\nscores_fwd = {fn}(A, X, edges_fwd)\nscores_rev = {fn}(A, X, edges_rev)\nassert torch.allclose(scores_fwd, scores_rev, atol=1e-5), f'score(i,j) should equal score(j,i): max diff = {(scores_fwd - scores_rev).abs().max().item():.6f}'\n"
+        }
+      ]
+    },
+    {
+      "id": "vae",
+      "title": "VAE Loss (Reparameterization + ELBO)",
+      "titleZh": "VAE 损失（重参数化 + ELBO）",
+      "difficulty": "Medium",
+      "functionName": "vae_loss",
+      "hint": "z = mu + torch.exp(0.5 * logvar) * eps  (σ = exp(logvar / 2), not exp(logvar))\nrecon = F.binary_cross_entropy_with_logits(decoder(z), x, reduction='none').sum(-1)\nkl = -0.5 * (1 + logvar - mu**2 - logvar.exp()).sum(-1)\nreturn (recon + kl).mean()",
+      "hintZh": "z = mu + torch.exp(0.5 * logvar) * eps（σ = exp(logvar / 2)，不是 exp(logvar)）\nrecon = F.binary_cross_entropy_with_logits(decoder(z), x, reduction='none').sum(-1)\nkl = -0.5 * (1 + logvar - mu**2 - logvar.exp()).sum(-1)\nreturn (recon + kl).mean()",
+      "descriptionEn": "Implement the training loss of a Variational Autoencoder (VAE), the model whose latent space Stable Diffusion runs in.\n\nThe encoder maps an input `x` to a diagonal Gaussian `q(z|x) = N(μ, σ²)`, given as `mu` and `logvar = log σ²`. To keep sampling differentiable, draw `z` with the **reparameterization trick** `z = μ + σ · ε`, `ε ~ N(0, I)`; `ε` is passed in so the result is deterministic. The decoder turns `z` into Bernoulli logits for `x`. The loss is the negative ELBO: reconstruction error plus the KL divergence from the prior `N(0, I)`.\n\n**Signature:** `vae_loss(x, mu, logvar, decoder, eps) -> Tensor`\n\n**Parameters:**\n- `x` — targets in [0, 1], shape (B, D)\n- `mu`, `logvar` — encoder outputs, shape (B, Z)\n- `decoder` — callable mapping `z` (B, Z) to logits (B, D)\n- `eps` — standard normal noise, shape (B, Z)\n\n**Returns:** scalar loss\n\n**Formula:**\n- `z = mu + exp(0.5 * logvar) * eps`\n- Reconstruction: binary cross-entropy between `sigmoid(decoder(z))` and `x`, summed over D (compute it from the logits so large logits stay finite)\n- KL: `-0.5 * Σ_Z (1 + logvar - mu² - exp(logvar))`\n- Loss: mean over the batch of (reconstruction + KL)",
+      "descriptionZh": "实现变分自编码器（VAE）的训练损失。Stable Diffusion 就是在 VAE 的潜空间里做扩散的。\n\n编码器把输入 `x` 映射为对角高斯分布 `q(z|x) = N(μ, σ²)`，以 `mu` 和 `logvar = log σ²` 给出。为了让采样可导，用**重参数化技巧** `z = μ + σ · ε`（`ε ~ N(0, I)`）得到 `z`；`ε` 由参数传入，结果因此是确定的。解码器把 `z` 变成 `x` 的伯努利 logits。损失是负 ELBO：重建误差加上与先验 `N(0, I)` 的 KL 散度。\n\n**签名:** `vae_loss(x, mu, logvar, decoder, eps) -> Tensor`\n\n**参数:**\n- `x` — 取值在 [0, 1] 的目标，形状 (B, D)\n- `mu`, `logvar` — 编码器输出，形状 (B, Z)\n- `decoder` — 可调用对象，把 `z` (B, Z) 映射为 logits (B, D)\n- `eps` — 标准正态噪声，形状 (B, Z)\n\n**返回:** 标量损失\n\n**公式:**\n- `z = mu + exp(0.5 * logvar) * eps`\n- 重建项：`sigmoid(decoder(z))` 与 `x` 的二元交叉熵，在 D 维上求和（直接从 logits 计算，logits 很大时也不会溢出）\n- KL 项：`-0.5 * Σ_Z (1 + logvar - mu² - exp(logvar))`\n- 损失：对 batch 取（重建项 + KL 项）的平均",
+      "tests": [
+        {
+          "name": "Returns scalar",
+          "code": "\nimport torch\ntorch.manual_seed(0)\nB, D, Z = 4, 10, 3\nW = torch.randn(Z, D)\nloss = {fn}(torch.rand(B, D), torch.randn(B, Z), torch.randn(B, Z), lambda z: z @ W, torch.randn(B, Z))\nassert loss.shape == (), f'Expected scalar, got shape {loss.shape}'\n"
+        },
+        {
+          "name": "Prior posterior and zero logits give D * log 2",
+          "code": "\nimport torch, math\nB, D, Z = 5, 12, 4\nx = torch.rand(B, D)\nloss = {fn}(x, torch.zeros(B, Z), torch.zeros(B, Z), lambda z: torch.zeros(z.shape[0], D), torch.randn(B, Z))\n# KL(N(0, I) || N(0, I)) = 0 and BCE(sigmoid(0) = 0.5, x) = log 2 for every element\nassert torch.allclose(loss, torch.tensor(D * math.log(2.0)), atol=1e-5), f'Expected {D * math.log(2.0):.4f}, got {loss.item():.4f}'\n"
+        },
+        {
+          "name": "Samples z with the reparameterization trick",
+          "code": "\nimport torch\ntorch.manual_seed(1)\nB, D, Z = 3, 6, 2\nmu, logvar, eps = torch.randn(B, Z), torch.randn(B, Z), torch.randn(B, Z)\nseen = []\ndef decoder(z):\n    seen.append(z.detach().clone())\n    return torch.zeros(z.shape[0], D)\n{fn}(torch.rand(B, D), mu, logvar, decoder, eps)\nassert len(seen) == 1, f'decoder should be called once, was called {len(seen)} times'\nexpected = mu + torch.exp(0.5 * logvar) * eps\nassert torch.allclose(seen[0], expected, atol=1e-5), 'z should be mu + exp(0.5 * logvar) * eps'\n"
+        },
+        {
+          "name": "Matches the negative ELBO",
+          "code": "\nimport torch\nimport torch.nn.functional as F\ntorch.manual_seed(2)\nB, D, Z = 8, 16, 4\nx = (torch.rand(B, D) > 0.5).float()\nmu, logvar, eps = torch.randn(B, Z), torch.randn(B, Z) * 0.5, torch.randn(B, Z)\nW, b = torch.randn(Z, D), torch.randn(D)\ndecoder = lambda z: z @ W + b\nz = mu + torch.exp(0.5 * logvar) * eps\nrecon = F.binary_cross_entropy_with_logits(decoder(z), x, reduction='none').sum(-1)\nkl = -0.5 * (1 + logvar - mu ** 2 - logvar.exp()).sum(-1)\nref = (recon + kl).mean()\nout = {fn}(x, mu, logvar, decoder, eps)\nassert torch.allclose(out, ref, atol=1e-4), f'Expected {ref.item():.4f}, got {out.item():.4f}'\n"
+        },
+        {
+          "name": "Gradients reach mu and logvar through z",
+          "code": "\nimport torch\nimport torch.nn.functional as F\ntorch.manual_seed(3)\nB, D, Z = 4, 8, 3\nx = torch.rand(B, D)\nW = torch.randn(Z, D)\neps = torch.randn(B, Z)\nmu0, logvar0 = torch.randn(B, Z), torch.randn(B, Z) * 0.5\nmu, logvar = mu0.clone().requires_grad_(), logvar0.clone().requires_grad_()\n{fn}(x, mu, logvar, lambda z: z @ W, eps).backward()\nrmu, rlv = mu0.clone().requires_grad_(), logvar0.clone().requires_grad_()\nz = rmu + torch.exp(0.5 * rlv) * eps\nrecon = F.binary_cross_entropy_with_logits(z @ W, x, reduction='none').sum(-1)\nkl = -0.5 * (1 + rlv - rmu ** 2 - rlv.exp()).sum(-1)\n(recon + kl).mean().backward()\nassert mu.grad is not None and logvar.grad is not None, 'mu and logvar need gradients'\nassert torch.allclose(mu.grad, rmu.grad, atol=1e-5), 'mu.grad is wrong: is z detached from mu?'\nassert torch.allclose(logvar.grad, rlv.grad, atol=1e-5), 'logvar.grad is wrong: is z detached from logvar?'\n"
+        },
+        {
+          "name": "Large logits stay finite",
+          "code": "\nimport torch\nB, D, Z = 2, 4, 2\nx = torch.tensor([[1.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 1.0]])\nlogits = torch.tensor([[200.0, -200.0, -200.0, 200.0], [-200.0, 200.0, 200.0, -200.0]])\nloss = {fn}(x, torch.zeros(B, Z), torch.zeros(B, Z), lambda z: logits, torch.zeros(B, Z))\nassert torch.isfinite(loss), f'Loss should be finite, got {loss.item()}'\nassert torch.allclose(loss, torch.tensor(400.0), atol=1e-3), f'Expected 400 (two wrong logits of size 200 per sample), got {loss.item():.4f}'\n"
         }
       ]
     }

@@ -75,5 +75,6 @@
   "gin_layer": "def gin_layer(A, X, eps, W1, b1, W2, b2):\n    # A: adjacency matrix (N, N)\n    # X: node features (N, F_in)\n    # eps: scalar, W1: (F_in, F_h), b1: (F_h,), W2: (F_h, F_out), b2: (F_out,)\n    pass",
   "mpnn_layer": "def mpnn_layer(A, X, E, W_msg, W_upd):\n    # A: adjacency (N, N), X: node features (N, F)\n    # E: edge features (N, N, D_e)\n    # W_msg: (2*F+D_e, F_msg), W_upd: (F+F_msg, F_out)\n    pass",
   "link_prediction": "def link_prediction(A, X, edges):\n    # A: adjacency matrix (N, N)\n    # X: node features (N, F)\n    # edges: (M, 2) node pairs to predict\n    pass",
-  "graphsage_layer": "def graphsage_layer(A, X, W, k=None):\n    # A: adjacency matrix (N, N)\n    # X: node features (N, F_in)\n    # W: weight matrix (2*F_in, F_out)\n    # k: max neighbors to sample (None = all)\n    pass"
+  "graphsage_layer": "def graphsage_layer(A, X, W, k=None):\n    # A: adjacency matrix (N, N)\n    # X: node features (N, F_in)\n    # W: weight matrix (2*F_in, F_out)\n    # k: max neighbors to sample (None = all)\n    pass",
+  "vae": "def vae_loss(x: torch.Tensor, mu: torch.Tensor, logvar: torch.Tensor, decoder, eps: torch.Tensor) -> torch.Tensor:\n    pass"
 }

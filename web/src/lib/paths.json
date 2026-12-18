@@ -67,7 +67,7 @@
       "descriptionEn": "From noise schedules to flow matching — implement the core algorithms behind Stable Diffusion 3, Flux, and DiT.",
       "descriptionZh": "从噪声调度到流匹配——实现 Stable Diffusion 3、Flux 和 DiT 背后的核心算法。",
       "icon": "Wand2",
-      "problems": ["noise_schedule", "ddim_step", "flow_matching", "adaln_zero", "vit_block"],
+      "problems": ["vae", "noise_schedule", "ddim_step", "flow_matching", "adaln_zero", "vit_block"],
       "prerequisites": []
     },
     {

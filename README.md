@@ -19,7 +19,7 @@
 
 ## 🧠 What is Pyre Code?
 
-76 problems. You write the implementation, a local grading service runs the tests, you see what broke. That's it.
+77 problems. You write the implementation, a local grading service runs the tests, you see what broke. That's it.
 
 The problems cover what's actually inside Transformers, vLLM, TRL, diffusion models, and GNNs — attention variants, training tricks, inference kernels, alignment algorithms, graph neural networks. No GPU needed.
 
@@ -161,7 +161,7 @@ Any OpenAI-compatible endpoint works (OpenAI, Anthropic via proxy, Ollama, etc.)
 
 ## 📋 Problem Set
 
-76 problems organized by category:
+77 problems organized by category:
 
 | Category | Problems |
 |---|---|
@@ -174,7 +174,7 @@ Any OpenAI-compatible endpoint works (OpenAI, Anthropic via proxy, Ollama, etc.)
 | **Distributed** | Tensor Parallel, FSDP, Ring Attention |
 | **Inference** | KV Cache, Top-k Sampling, Beam Search, Speculative Decoding, BPE, INT8 Quantization, Paged Attention |
 | **Loss & Alignment** | Cross Entropy, Label Smoothing, Focal Loss, Contrastive Loss, DPO, GRPO, PPO, Reward Model |
-| **Diffusion & DiT** | Noise Schedule, DDIM Step, Flow Matching, adaLN-Zero |
+| **Diffusion & DiT** | VAE Loss, Noise Schedule, DDIM Step, Flow Matching, adaLN-Zero |
 | **Adaptation** | LoRA, QLoRA |
 | **Reasoning** | MCTS, Multi-Token Prediction |
 | **SSM** | Mamba SSM |
@@ -192,7 +192,7 @@ Pick one based on what you're working toward:
 | **Inference & Distributed Training** | 9 | KV cache, quantization, sampling, tensor parallel, FSDP |
 | **Alignment & Agent Reasoning** | 6 | Reward model → DPO → GRPO → PPO → MCTS |
 | **Vision Transformer Pipeline** | 7 | Conv → patch embedding → ViT block |
-| **Diffusion Models & DiT** | 5 | Noise schedule → DDIM → flow matching → adaLN-Zero |
+| **Diffusion Models & DiT** | 6 | VAE → noise schedule → DDIM → flow matching → adaLN-Zero |
 | **LLM Frontier Architectures** | 7 | GQA, Differential Attention, MLA, MoE, Multi-Token Prediction |
 | **Graph Neural Networks** | 8 | GCN → GAT → GIN → MPNN → GraphSAGE → Link Prediction → GAE |
 

@@ -650,7 +650,7 @@
     "cells": [
       {
         "type": "code",
-        "source": "def sliding_window_attention(Q, K, V, window_size):\n    d_k = K.size(-1)\n    scores = torch.bmm(Q, K.transpose(1, 2)) / math.sqrt(d_k)\n    S = Q.size(1)\n    idx = torch.arange(S, device=Q.device)\n    mask = (idx.unsqueeze(0) - idx.unsqueeze(1)).abs() > window_size\n    scores = scores.masked_fill(mask.unsqueeze(0), float('-inf'))\n    weights = torch.softmax(scores, dim=-1)\n    return torch.bmm(weights, V)",
+        "source": "def sliding_window_attention(Q, K, V, window_size):\n    B, S, D = Q.shape\n    w = min(window_size, S - 1)\n    # pad both ends so every query has exactly 2w+1 key slots, then view them as windows\n    K_win = F.pad(K, (0, 0, w, w)).unfold(1, 2 * w + 1, 1)  # (B, S, D, 2w+1)\n    V_win = F.pad(V, (0, 0, w, w)).unfold(1, 2 * w + 1, 1)\n    scores = torch.einsum('bsd,bsdw->bsw', Q, K_win) / math.sqrt(D)\n    pos = torch.arange(S, device=Q.device)[:, None] + torch.arange(-w, w + 1, device=Q.device)\n    scores = scores.masked_fill((pos < 0) | (pos >= S), float('-inf'))  # padded slots\n    weights = torch.softmax(scores, dim=-1)\n    return torch.einsum('bsw,bsdw->bsd', weights, V_win)",
         "role": "solution"
       },
       {
@@ -684,6 +684,20 @@
       {
         "type": "code",
         "source": "logits = torch.tensor([1.0, 5.0, 2.0, 0.5])\nprint('top_k=1:', sample_top_k_top_p(logits.clone(), top_k=1))\nprint('top_p=0.5:', sample_top_k_top_p(logits.clone(), top_p=0.5))",
+        "role": "demo"
+      }
+    ]
+  },
+  "vae": {
+    "cells": [
+      {
+        "type": "code",
+        "source": "def vae_loss(x, mu, logvar, decoder, eps):\n    z = mu + torch.exp(0.5 * logvar) * eps  # reparameterization: the noise carries no gradient\n    recon = F.binary_cross_entropy_with_logits(decoder(z), x, reduction='none').sum(-1)\n    kl = -0.5 * (1 + logvar - mu ** 2 - logvar.exp()).sum(-1)\n    return (recon + kl).mean()",
+        "role": "solution"
+      },
+      {
+        "type": "code",
+        "source": "torch.manual_seed(0)\nB, D, Z = 4, 16, 2\nx = torch.rand(B, D)\nW = torch.randn(Z, D)\nmu, logvar = torch.zeros(B, Z), torch.zeros(B, Z)\nprint('loss at the prior:', vae_loss(x, mu, logvar, lambda z: z @ W, torch.randn(B, Z)).item())\nmu = torch.randn(B, Z) * 3\nprint('loss far from the prior:', vae_loss(x, mu, logvar, lambda z: z @ W, torch.randn(B, Z)).item())",
         "role": "demo"
       }
     ]
