@@ -147,6 +147,9 @@ export async function registerPythonCompletions(monaco: typeof Monaco): Promise<
           return { suggestions: build(data.namespaces[namespace] ?? [], range) };
         }
 
+        // `self.` lists the class's own attributes, which only the word-based suggestions know.
+        if (receiver === 'self') return { suggestions: [] };
+
         // Unknown receiver. In these problems essentially every local is a
         // tensor, so Tensor members are the useful guess -- and far better than
         // the editor's only alternative, which is other words in the file.
